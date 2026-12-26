@@ -4,80 +4,86 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.os.SystemClock;
-import android.util.AttributeSet;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 
-/** Pip inside the app: breathes, blinks, and bounces when poked or fed a new expense. */
+/** Pip inside the app. He breathes slowly and blinks now and then, and that's all. */
 public class PipView extends View {
-    private static final int FRAME_MS = 33;
+    private static final int BREATH_MS = 5200;
+    private static final int BLINK_EVERY_MS = 5600;
+    private static final int BLINK_MS = 200;
+    private static final int FADE_MS = 360;
+    private static final int SETTLE_MS = 700;
 
     private final PipPainter painter = new PipPainter();
     private final PipPainter.Pose pose = new PipPainter.Pose();
-    private float targetLevel = 1f;
-    private boolean alive = true;
-    private long bouncedAt = -10_000;
+    private final PipPainter.Pose before = new PipPainter.Pose();
+    private float target = 1f;
+    private boolean shown;
+    private long fadedAt = -10_000;
+    private long settledAt = -10_000;
 
     public PipView(Context c) {
-        this(c, null);
-    }
-
-    public PipView(Context c, AttributeSet attrs) {
-        super(c, attrs);
+        super(c);
     }
 
     void show(long spent, long budget) {
         Mood mood = Mood.of(spent, budget);
-        float level = Mood.level(spent, budget);
-        if (isLaidOut() && (mood != pose.mood || Math.abs(level - targetLevel) > 0.001f)) bounce();
+        target = Mood.level(spent, budget);
+        if (!shown) {
+            pose.level = target;
+        } else if (mood != pose.mood) {
+            before.mood = pose.mood;
+            before.level = pose.level;
+            fadedAt = SystemClock.uptimeMillis();
+        }
         pose.mood = mood;
-        targetLevel = level;
-        if (!isLaidOut() || !alive) pose.level = level;
+        shown = true;
         invalidate();
-    }
-
-    /** Draws a single still frame. Used for the small Pips in the week row. */
-    void still() {
-        alive = false;
     }
 
     void poke() {
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        bounce();
-    }
-
-    private void bounce() {
-        bouncedAt = SystemClock.uptimeMillis();
+        settledAt = SystemClock.uptimeMillis();
         invalidate();
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
-        boolean animate = alive && ValueAnimator.areAnimatorsEnabled();
+        boolean animate = ValueAnimator.areAnimatorsEnabled();
+        long now = SystemClock.uptimeMillis();
+        float fade = 1;
+        pose.squash = 0;
+        pose.blink = 0;
         if (animate) {
-            long now = SystemClock.uptimeMillis();
-            double t = now / 1000.0;
-            pose.level += (targetLevel - pose.level) * 0.16f;
-            pose.sway = (float) Math.sin(t * 1.7);
-            // Dead Pip twitches: his eyes swap over with no warning.
-            if (pose.mood == Mood.DEAD) pose.sway += 0.5f * (float) Math.sin(t * 23);
-            // Nervous Pip can't keep still.
-            if (pose.mood == Mood.NERVOUS) pose.sway += 0.35f * (float) Math.sin(t * 31);
-            pose.look = (float) Math.max(-1, Math.min(1, Math.sin(t * 0.55) * 2.2));
-            pose.blink = now % 3700 < 130 ? 1f : 0f;
-            float since = (now - bouncedAt) / 1000f;
-            float wobble = since < 1.2f ? (float) (Math.exp(-3.2 * since) * Math.cos(since * 19)) : 0f;
-            pose.squash = 0.12f * (float) Math.sin(t * 2.3) + 1.6f * wobble;
+            pose.level += (target - pose.level) * 0.12f;
+            pose.squash = 0.14f * (float) Math.sin(now * 2 * Math.PI / BREATH_MS);
+            long blink = now % BLINK_EVERY_MS;
+            if (blink < BLINK_MS) pose.blink = (float) Math.sin(Math.PI * blink / BLINK_MS);
+            float settle = (now - settledAt) / (float) SETTLE_MS;
+            if (settle < 1) pose.squash += 0.7f * (float) (Math.sin(Math.PI * 2 * settle) * Math.pow(1 - settle, 2));
+            fade = Math.min(1, (now - fadedAt) / (float) FADE_MS);
         } else {
-            pose.level = targetLevel;
+            pose.level = target;
         }
 
         float size = Math.min(getWidth(), getHeight());
         canvas.save();
         canvas.translate((getWidth() - size) / 2f, getHeight() - size);
-        painter.draw(canvas, size, pose);
+        if (fade < 1) {
+            // One mood dissolves into the next.
+            before.squash = pose.squash;
+            canvas.saveLayerAlpha(0, 0, size, size, Math.round(255 * (1 - fade)));
+            painter.draw(canvas, size, before);
+            canvas.restore();
+            canvas.saveLayerAlpha(0, 0, size, size, Math.round(255 * fade));
+            painter.draw(canvas, size, pose);
+            canvas.restore();
+        } else {
+            painter.draw(canvas, size, pose);
+        }
         canvas.restore();
 
-        if (animate) postInvalidateDelayed(FRAME_MS);
+        if (animate) postInvalidateOnAnimation();
     }
 }

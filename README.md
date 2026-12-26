@@ -10,7 +10,8 @@ mood follows your spending. At midnight he starts fresh.
 | Sad | up to 150% | `SAD_UNTIL` |
 | Dead | beyond that | |
 
-Pip is a receipt. He's short and smug in the morning, and prints longer with everything you buy.
+Pip is a coin sitting in a slot. He starts the day standing proud and sinks as the money goes, so
+you can read him from across the room. Go far enough over and it turns out it was never a slot.
 
 ![The widget in each mood](preview.png)
 
@@ -27,27 +28,30 @@ Needs Android 8 or newer.
 ## Set it up
 
 1. Open Pip and set a daily budget.
-2. Tap "Put Pip on my home screen", or add the widget from your launcher. It resizes from 2x2 to
-   full width.
-3. Optional: tap "Add card payments automatically" and turn Pip on in Settings. If the switch is
-   greyed out (Android 13 and newer do this to apps installed from a file), open App info, tap the
-   three dots, choose "Allow restricted settings", then try again.
+2. Tap "Add widget to home screen", or add it from your launcher's widget list.
+3. To resize it, press and hold the widget, let go, then drag its edges. It has five layouts, from
+   a small strip to a large one with a chart, and switches between them as it grows.
+4. Settings > Widget sets its light or dark look and how transparent it is. The app's own light or
+   dark mode is under Settings > Appearance.
+5. Optional: turn on Settings > Add automatically. If the switch is greyed out (Android 13 and newer
+   do this to apps installed from a file), open App info, tap the three dots, choose "Allow
+   restricted settings", then try again.
 
 ## Adding spending
 
-- **One tap:** the quick buttons on the wide widget. They start at 1, 5 and 10. Tap one under Quick
-  buttons in the app to change it, or save it empty to hide it.
-- **Three or four taps:** the + button opens a keypad over your home screen. Pip reacts as you type.
+- **One tap:** the quick buttons, in the app and on the wide and large widgets. They start at 1, 5
+  and 10. Change them in Settings, or save one empty to hide it.
+- **Keypad:** the + button opens it over your home screen. Pip reacts as you type.
 - **No taps:** payment notifications. The first one from each app asks before it counts. After you
   say yes, that app's payments are added by themselves.
 
 Undo shows on the widget for about a minute. You can remove anything from today in the app.
 
-## Daily totals
+## Spending
 
-The app shows the last seven days, and "See all" opens every day by month with the total, daily
-average and number of days within budget. Totals are kept for 400 days. Individual purchases are
-kept only for the current day.
+Tap the seven-day chart to see a month: its total at the top, a chart you can slide a finger along,
+and what each day came to. Anything over that day's budget is red. Totals are kept for 400 days.
+Individual purchases are kept only for the current day.
 
 ## What it does with notifications
 
@@ -65,12 +69,14 @@ saved. The app requests no internet permission, so it can't send anything anywhe
 
 | File | What it does |
 |---|---|
-| `Mood.java` | Mood thresholds, colours and what Pip says when you poke him in the app |
-| `PipPainter.java` | Draws Pip |
-| `PipWidget.java` | The widget |
-| `AddActivity.java` | The keypad, for spending, the budget and the quick buttons |
-| `MainActivity.java` | The app screen |
-| `HistoryActivity.java` | Daily totals by month |
+| `Mood.java` | Mood thresholds, accent colors and what Pip says when tapped |
+| `PipPainter.java`, `PipView.java` | Draws Pip, and his breathing and blinking in the app |
+| `PipWidget.java` | The widget and its sizes |
+| `Palette.java`, `Ui.java`, `Motion.java` | Colors, shared parts and movement |
+| `RollingText.java`, `Meter.java`, `Bars.java`, `Segmented.java` | Custom controls |
+| `MainActivity.java`, `SpendingActivity.java` | Today, and spending by month |
+| `SettingsActivity.java`, `WidgetActivity.java` | Settings |
+| `AddActivity.java` | The keypad sheet |
 | `PaymentListener.java`, `PaymentParser.java` | Finding payments in notifications |
 | `Store.java` | Everything that's saved |
 

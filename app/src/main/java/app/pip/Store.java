@@ -93,6 +93,35 @@ final class Store {
         return Money.format(cents, currency(c));
     }
 
+    // How it looks. Appearances are Palette.AUTOMATIC, LIGHT or DARK.
+
+    static int appearance(Context c) {
+        return (int) prefs(c).getLong("appearance", Palette.AUTOMATIC);
+    }
+
+    static void setAppearance(Context c, int choice) {
+        prefs(c).edit().putLong("appearance", choice).apply();
+    }
+
+    static int widgetAppearance(Context c) {
+        return (int) prefs(c).getLong("widgetAppearance", Palette.AUTOMATIC);
+    }
+
+    static void setWidgetAppearance(Context c, int choice) {
+        prefs(c).edit().putLong("widgetAppearance", choice).apply();
+        PipWidget.refresh(c);
+    }
+
+    /** How see-through the widget's background is, from 0 (solid) to 100 (no background). */
+    static int transparency(Context c) {
+        return (int) prefs(c).getLong("transparency", 0);
+    }
+
+    static void setTransparency(Context c, int percent) {
+        prefs(c).edit().putLong("transparency", percent).apply();
+        PipWidget.refresh(c);
+    }
+
     // Today
 
     static synchronized List<Entry> entries(Context c) {
@@ -241,7 +270,7 @@ final class Store {
         return days;
     }
 
-    /** Every recorded day of a month, newest first. Includes today when it falls in the month. */
+    /** Every recorded day of a month, newest first. Today is included if it falls in the month. */
     static List<Day> month(Context c, YearMonth month) {
         long spentToday = spent(c);
         JSONObject history = history(c);

@@ -1,72 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pip</string>
-    <string name="widget_about">See what’s left of today’s budget</string>
+    <string name="add">Add</string>
+    <string name="add_amount">Add %1$s</string>
+    <string name="add_title">Add spending</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
 
+    <!-- Widget -->
+    <string name="widget_about">See what’s left of today’s budget</string>
     <string name="widget_hello">Hi, I’m Pip</string>
     <string name="widget_setup">Tap to set a daily budget</string>
     <string name="widget_description">Pip. %1$s left of %2$s today.</string>
-    <string name="hello_detail">I look after your spending money. Set a daily budget and I’ll show you what’s left.</string>
-
     <string name="left_of">left of %1$s</string>
     <string name="over_your">over your %1$s</string>
     <string name="count_question">Count %1$s?</string>
     <string name="undo_amount">Undo %1$s</string>
-    <string name="spent_today">%1$s spent today</string>
-    <string name="pip_description">Pip is %1$s. Tap to hear from him.</string>
 
-
-    <string name="add_spending">Add spending</string>
+    <!-- Today -->
+    <string name="today">Today</string>
+    <string name="hello_detail">Set a daily budget to get started</string>
     <string name="set_daily_budget">Set a daily budget</string>
-    <string name="pin_widget">Put Pip on my home screen</string>
+    <string name="left_today">left today</string>
+    <string name="over_budget">over budget</string>
+    <string name="amount_spent">%1$s spent</string>
+    <string name="amount_budget">%1$s budget</string>
+    <string name="pip_description">Pip is %1$s. Tap to hear from him.</string>
+    <string name="purchases">Purchases</string>
+    <string name="purchase">Purchase</string>
     <string name="remove_amount">Remove %1$s</string>
+    <string name="last_seven_days">Last 7 days</string>
+    <string name="all_days">All days</string>
+    <string name="pin_widget">Add widget to home screen</string>
+    <string name="pending_question">Count %1$s, %2$s?</string>
+    <string name="pending_detail">If you count it, payments from this app are added automatically from now on.</string>
+    <string name="count_it">Count it</string>
+    <string name="skip_it">Skip</string>
+    <string name="mute_app">Mute app</string>
+    <string name="card_payment">Card payment</string>
 
-    <string name="add">Add</string>
-    <string name="add_amount">Add %1$s</string>
-    <string name="add_title">Add spending</string>
+    <!-- Keypad -->
     <string name="leaves">%1$s left after this</string>
     <string name="goes_over">%1$s over after this</string>
     <string name="budget_question">How much a day feels right?</string>
     <string name="budget_month">About %1$s a month</string>
     <string name="set_budget">Set budget</string>
     <string name="button_question">What should this button add?</string>
-    <string name="button_preview">Shows as %1$s on the widget</string>
+    <string name="button_preview">Shows as %1$s</string>
     <string name="save_button">Save button</string>
     <string name="hide_button">Hide this button</string>
     <string name="delete_digit">Delete</string>
 
-    <string name="card_payment">Card payment</string>
-    <string name="pending_question">Count %1$s, %2$s?</string>
-    <string name="pending_detail">If you count it, payments from this app are added automatically from now on.</string>
-    <string name="count_it">Count it</string>
-    <string name="skip_it">Skip</string>
-    <string name="mute_app">Mute this app</string>
+    <!-- Spending -->
+    <string name="spending">Spending</string>
+    <string name="earlier">Earlier month</string>
+    <string name="later">Later month</string>
+    <string name="month_total">Total for the month</string>
+    <string name="average">Daily average</string>
+    <string name="within_budget">Within budget</string>
+    <string name="days_of">%1$d of %2$d days</string>
+    <string name="daily_totals">Daily totals</string>
+    <string name="over_by">%1$s over</string>
 
+    <!-- Settings -->
+    <string name="settings">Settings</string>
     <string name="daily_budget">Daily budget</string>
-    <string name="widget_buttons">Quick buttons</string>
-    <string name="change_button">Change quick button %1$d, now %2$s</string>
-    <string name="hidden">Off</string>
-    <string name="auto_add">Add card payments automatically</string>
-    <string name="on">On</string>
-    <string name="off">Off</string>
     <string name="currency">Currency</string>
+    <string name="quick_buttons">Quick buttons</string>
+    <string name="quick_buttons_note">Tap one to change it. They appear here and on the wider widget sizes.</string>
+    <string name="change_button">Change quick button %1$d, now %2$s</string>
+    <string name="appearance">Appearance</string>
+    <string name="automatic">Automatic</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="widget">Widget</string>
+    <string name="widget_hint">Look and size</string>
+    <string name="payments">Card payments</string>
+    <string name="auto_add">Add automatically</string>
+    <string name="auto_add_note">Pip can spot payment notifications and subtract them for you. They’re checked on your phone and never leave it.</string>
     <string name="app_choices">Apps you counted or muted</string>
     <string name="forget">Reset</string>
-    <string name="auto_add_detail">Pip can spot payment notifications from your bank or wallet and subtract them for you. This needs notification access, which lets Pip see all your notifications. They’re checked on your phone and never leave it: Pip has no internet permission.\n\nIn Settings, find Pip and turn it on. If the switch is greyed out, open App info, tap the three dots at the top, choose “Allow restricted settings”, then try again.</string>
+    <string name="auto_add_detail">This needs notification access, which lets Pip see all your notifications. They’re checked on your phone and never leave it: Pip has no internet permission.\n\nIn Settings, find Pip and turn it on. If the switch is greyed out, open App info, tap the three dots at the top, choose “Allow restricted settings”, then try again.</string>
     <string name="open_settings">Open Settings</string>
     <string name="app_info">App info</string>
     <string name="not_now">Not now</string>
 
-    <string name="daily_totals">Daily totals</string>
-    <string name="see_all">See all</string>
-    <string name="back">‹ Back</string>
-    <string name="earlier">Earlier month</string>
-    <string name="later">Later month</string>
-    <string name="today">Today</string>
-    <string name="over_by">%1$s over</string>
-    <string name="nothing_recorded">Nothing recorded this month.</string>
-    <string name="average">Daily average</string>
-    <string name="under">Within budget</string>
-    <string name="under_value">%1$d of %2$d days</string>
-    <string name="total">Total</string>
+    <!-- Widget settings -->
+    <string name="size_strip">Strip</string>
+    <string name="size_small">Small</string>
+    <string name="size_wide">Wide</string>
+    <string name="size_large">Large</string>
+    <string name="resize_note">To resize it, press and hold the widget on your home screen, let go, then drag its edges. It changes layout to fit.</string>
+    <string name="transparency">Transparency</string>
+    <string name="percent">%1$d%%</string>
+    <string name="transparency_note">On a busy wallpaper, pick Light or Dark above so the text stays easy to read.</string>
 </resources>

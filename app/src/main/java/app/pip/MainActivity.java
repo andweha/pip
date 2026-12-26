@@ -1,316 +1,311 @@
 package app.pip;
 
-import android.app.Activity;
-import android.app.AlertDialog;
+import android.animation.LayoutTransition;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
-import android.net.Uri;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.text.format.DateFormat;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.time.format.TextStyle;
 import java.util.ArrayList;
-import java.util.Currency;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
-/** Pip at full size, with today's list, the last week and the few settings there are. */
-public class MainActivity extends Activity {
-    private final SharedPreferences.OnSharedPreferenceChangeListener onChange = (p, key) -> render();
+/** Today: Pip, what's left, and what was bought. */
+public class MainActivity extends Screen {
+    private final Runnable render = this::render;
+    private final SharedPreferences.OnSharedPreferenceChangeListener onChange = (prefs, key) -> {
+        content.removeCallbacks(render);
+        content.post(render);
+    };
+    private final Map<String, View> entryRows = new HashMap<>();
+    private final Runnable hush = () -> hideBubble();
 
     private PipView pip;
-    private int ink;
+    private TextView bubble;
+    private RollingText left;
+    private TextView caption;
+    private Meter meter;
+    private TextView spentText;
+    private TextView budgetText;
+    private View budgetLine;
+    private LinearLayout buttons;
+    private LinearLayout pending;
+    private View purchasesTitle;
+    private LinearLayout purchases;
+    private View weekTitle;
+    private LinearLayout weekCard;
+    private TextView weekTotal;
+    private Bars week;
+    private TextView pin;
+    private long lastLeft;
     private int pokes;
-    private final Runnable hush = () -> findViewById(R.id.bubble).setVisibility(View.INVISIBLE);
 
     @Override
-    protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        setContentView(R.layout.activity_main);
-        pip = findViewById(R.id.pip);
+    protected void build(Bundle state) {
+        LinearLayout top = ui.row();
+        top.addView(ui.text(getString(R.string.today), 34, p.label, 700), new LinearLayout.LayoutParams(0, -2, 1));
+        top.addView(ui.icon(R.drawable.ic_settings, p.label, getString(R.string.settings),
+                v -> startActivity(new Intent(this, SettingsActivity.class))),
+                new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+        content.addView(top, wide(ui.dp(4)));
+
+        FrameLayout stage = new FrameLayout(this);
+        pip = new PipView(this);
         pip.setOnClickListener(v -> speak());
-        findViewById(R.id.add).setOnClickListener(v -> startActivity(
-                Store.budget(this) > 0 ? AddActivity.expense(this) : AddActivity.budget(this)));
-        View.OnClickListener history = v -> startActivity(new Intent(this, HistoryActivity.class));
-        findViewById(R.id.week).setOnClickListener(history);
-        findViewById(R.id.see_all).setOnClickListener(history);
-        findViewById(R.id.pin).setOnClickListener(v -> AppWidgetManager.getInstance(this)
+        FrameLayout.LayoutParams pipSize = new FrameLayout.LayoutParams(-1, ui.dp(232));
+        pipSize.topMargin = ui.dp(26);
+        stage.addView(pip, pipSize);
+        bubble = ui.text("", 15, p.label, 500);
+        bubble.setBackground(ui.round(p.card, 18));
+        bubble.setPadding(ui.dp(16), ui.dp(9), ui.dp(16), ui.dp(9));
+        bubble.setVisibility(View.INVISIBLE);
+        stage.addView(bubble, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        content.addView(stage, wide(ui.dp(4)));
+
+        left = new RollingText(this, ui.dp(76), p.label, true);
+        content.addView(left, wide(ui.dp(10)));
+        caption = ui.text("", 17, p.secondary, 500);
+        caption.setGravity(Gravity.CENTER);
+        content.addView(caption, wide(0));
+
+        meter = new Meter(this, p.fill);
+        LinearLayout.LayoutParams meterSize = new LinearLayout.LayoutParams(-1, ui.dp(8));
+        meterSize.setMargins(ui.dp(4), ui.dp(24), ui.dp(4), ui.dp(8));
+        content.addView(meter, meterSize);
+        LinearLayout line = ui.row();
+        line.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        spentText = ui.text("", 14, p.secondary, 500);
+        budgetText = ui.text("", 14, p.secondary, 500);
+        line.addView(spentText, new LinearLayout.LayoutParams(0, -2, 1));
+        line.addView(budgetText);
+        budgetLine = line;
+        content.addView(line);
+
+        buttons = ui.row();
+        content.addView(buttons, wide(ui.dp(22)));
+        pending = ui.column();
+        content.addView(pending);
+
+        purchasesTitle = ui.heading(getString(R.string.purchases));
+        content.addView(purchasesTitle);
+        purchases = ui.card();
+        purchases.setLayoutTransition(fluid());
+        content.addView(purchases);
+
+        weekTitle = ui.heading(getString(R.string.last_seven_days));
+        content.addView(weekTitle);
+        weekCard = ui.card();
+        weekCard.setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(14));
+        weekCard.setBackground(ui.touchable(p.card, Ui.CARD_RADIUS));
+        LinearLayout weekTop = ui.row();
+        weekTotal = ui.text("", 22, p.label, 700);
+        weekTop.addView(weekTotal, new LinearLayout.LayoutParams(0, -2, 1));
+        weekTop.addView(ui.text(getString(R.string.all_days), 15, p.secondary, 500));
+        weekTop.addView(ui.icon(R.drawable.ic_next, p.secondary, null, null),
+                new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
+        weekCard.addView(weekTop);
+        week = new Bars(this, p);
+        LinearLayout.LayoutParams chart = new LinearLayout.LayoutParams(-1, ui.dp(132));
+        chart.topMargin = ui.dp(14);
+        weekCard.addView(week, chart);
+        weekCard.setOnClickListener(v -> startActivity(new Intent(this, SpendingActivity.class)));
+        content.addView(weekCard);
+
+        pin = ui.button(getString(R.string.pin_widget), false, v -> AppWidgetManager.getInstance(this)
                 .requestPinAppWidget(new ComponentName(this, PipWidget.class), null, null));
+        LinearLayout.LayoutParams pinSize = new LinearLayout.LayoutParams(-1, ui.dp(52));
+        pinSize.topMargin = ui.dp(28);
+        content.addView(pin, pinSize);
+
+        week.show(Store.week(this), state == null);
+        if (state == null) {
+            for (int i = 0; i < content.getChildCount(); i++) Motion.appear(content.getChildAt(i), i);
+        }
         if (state == null && Store.budget(this) <= 0) startActivity(AddActivity.budget(this));
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
+    protected void onStart() {
+        super.onStart();
+        // Kept while the keypad covers this page, so the amount rolls as the keypad leaves.
         Store.prefs(this).registerOnSharedPreferenceChangeListener(onChange);
         render();
     }
 
     @Override
-    protected void onPause() {
+    protected void onStop() {
         Store.prefs(this).unregisterOnSharedPreferenceChangeListener(onChange);
-        super.onPause();
-    }
-
-    /** Pip only talks when poked. */
-    private void speak() {
-        pip.poke();
-        Mood mood = Mood.of(Store.spent(this), Store.budget(this));
-        TextView bubble = findViewById(R.id.bubble);
-        bubble.setText(mood.line(pokes++));
-        bubble.setTextColor(mood.ink);
-        bubble.setVisibility(View.VISIBLE);
-        bubble.announceForAccessibility(bubble.getText());
-        pip.removeCallbacks(hush);
-        pip.postDelayed(hush, 2600);
+        super.onStop();
     }
 
     private void render() {
         long budget = Store.budget(this);
-        List<Store.Entry> entries = Store.entries(this);
         long spent = Store.spent(this);
+        long remaining = budget - spent;
+        boolean ready = budget > 0;
         Mood mood = Mood.of(spent, budget);
-        ink = mood.ink;
 
-        findViewById(R.id.root).setBackgroundColor(mood.background);
-        getWindow().setStatusBarColor(mood.background);
         pip.show(spent, budget);
         pip.setContentDescription(getString(R.string.pip_description, mood.name().toLowerCase(Locale.ROOT)));
+        left.setText(ready ? Money.left(remaining, Store.currency(this)) : getString(R.string.widget_hello),
+                remaining >= lastLeft);
+        lastLeft = remaining;
+        caption.setText(!ready ? R.string.hello_detail : remaining >= 0 ? R.string.left_today : R.string.over_budget);
+        spentText.setText(getString(R.string.amount_spent, Store.money(this, spent)));
+        budgetText.setText(getString(R.string.amount_budget, Store.money(this, budget)));
+        meter.set(1 - Mood.level(spent, budget), mood.accent(p.dark));
+        show(meter, ready);
+        show(budgetLine, ready);
 
-        long left = budget - spent;
-        text(R.id.left, budget > 0 ? Money.left(left, Store.currency(this)) : getString(R.string.widget_hello));
-        text(R.id.of, budget <= 0 ? getString(R.string.hello_detail)
-                : getString(left >= 0 ? R.string.left_of : R.string.over_your, Store.money(this, budget)));
-        text(R.id.spent, budget > 0 ? getString(R.string.spent_today, Store.money(this, spent)) : "");
+        renderButtons(ready);
+        renderPending();
+        renderPurchases();
 
-        TextView add = findViewById(R.id.add);
-        add.setText(budget > 0 ? R.string.add_spending : R.string.set_daily_budget);
-        add.setTextColor(mood.background);
-        add.setBackgroundTintList(ColorStateList.valueOf(ink));
+        List<Store.Day> days = Store.week(this);
+        long total = 0;
+        for (Store.Day d : days) total += Math.max(0, d.spent);
+        weekTotal.setText(Store.money(this, total));
+        week.show(days, false);
+        show(weekTitle, ready);
+        show(weekCard, ready);
 
         AppWidgetManager widgets = AppWidgetManager.getInstance(this);
         boolean placed = widgets.getAppWidgetIds(new ComponentName(this, PipWidget.class)).length > 0;
-        TextView pin = findViewById(R.id.pin);
-        pin.setTextColor(ink);
-        pin.setVisibility(budget > 0 && !placed && widgets.isRequestPinAppWidgetSupported()
-                ? View.VISIBLE : View.GONE);
+        show(pin, ready && !placed && widgets.isRequestPinAppWidgetSupported());
+    }
 
-        renderPending();
-        renderEntries(entries);
-        renderWeek();
-        renderSettings(budget);
+    private void renderButtons(boolean ready) {
+        buttons.removeAllViews();
+        if (ready) {
+            for (int slot = 0; slot < Store.BUTTONS; slot++) {
+                long cents = Store.button(this, slot);
+                if (cents <= 0) continue;
+                TextView b = ui.button(Money.plus(cents), false, v -> {
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    Store.add(this, cents, "", "");
+                });
+                b.setContentDescription(getString(R.string.add_amount, Store.money(this, cents)));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(52), 1);
+                lp.setMarginEnd(ui.dp(8));
+                buttons.addView(b, lp);
+            }
+        }
+        buttons.addView(ui.button(getString(ready ? R.string.add : R.string.set_daily_budget), true,
+                v -> startActivity(ready ? AddActivity.expense(this) : AddActivity.budget(this))),
+                new LinearLayout.LayoutParams(0, ui.dp(52), 1.5f));
     }
 
     private void renderPending() {
-        LinearLayout box = findViewById(R.id.pending);
-        box.removeAllViews();
+        pending.removeAllViews();
         for (Store.Entry e : Store.pending(this)) {
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackgroundResource(R.drawable.panel);
-            card.setPadding(dp(18), dp(14), dp(18), dp(6));
-
-            card.addView(label(getString(R.string.pending_question, Store.money(this, e.cents), e.label), 17, true));
-            card.addView(label(getString(R.string.pending_detail), 14, false));
-
-            LinearLayout row = new LinearLayout(this);
-            row.addView(action(R.string.count_it, v -> Store.accept(this, e)));
-            row.addView(action(R.string.skip_it, v -> Store.skip(this, e.id)));
-            row.addView(action(R.string.mute_app, v -> Store.mute(this, e.pkg)));
+            LinearLayout card = ui.card();
+            card.setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(16));
+            card.addView(ui.text(getString(R.string.pending_question, Store.money(this, e.cents), e.label),
+                    17, p.label, 600));
+            TextView detail = ui.text(getString(R.string.pending_detail), 14, p.secondary, 400);
+            detail.setPadding(0, ui.dp(4), 0, ui.dp(14));
+            card.addView(detail);
+            LinearLayout row = ui.row();
+            choice(row, R.string.count_it, true, v -> Store.accept(this, e));
+            choice(row, R.string.skip_it, false, v -> Store.skip(this, e.id));
+            choice(row, R.string.mute_app, false, v -> Store.mute(this, e.pkg));
             card.addView(row);
-
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.bottomMargin = dp(12);
-            box.addView(card, lp);
+            pending.addView(card, wide(ui.dp(16)));
         }
     }
 
-    private void renderEntries(List<Store.Entry> entries) {
-        LinearLayout box = findViewById(R.id.entries);
-        box.removeAllViews();
-        box.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
-        java.text.DateFormat clock = DateFormat.getTimeFormat(this);
-        for (int i = entries.size() - 1; i >= 0; i--) {
-            Store.Entry e = entries.get(i);
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
+    private void choice(LinearLayout row, int name, boolean primary, View.OnClickListener tap) {
+        TextView b = ui.button(getString(name), primary, tap);
+        b.setTextSize(15);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(44), 1);
+        lp.setMarginEnd(row.getChildCount() < 2 ? ui.dp(8) : 0);
+        row.addView(b, lp);
+    }
 
-            String when = clock.format(new Date(e.at));
-            TextView name = label(e.label.isEmpty() ? when : e.label + ", " + when, 16, false);
-            name.setMaxLines(2);
-            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-
-            String money = Store.money(this, e.cents);
-            row.addView(label(money, 17, true));
-
-            TextView remove = label("\u00D7", 24, false);
-            remove.setGravity(Gravity.CENTER);
-            remove.setBackgroundResource(R.drawable.key);
-            remove.setContentDescription(getString(R.string.remove_amount, money));
-            remove.setOnClickListener(v -> Store.remove(this, e.id));
-            row.addView(remove, new LinearLayout.LayoutParams(dp(48), dp(48)));
-            box.addView(row);
+    /** Only touches rows that came or went, so the rest can slide into place. */
+    private void renderPurchases() {
+        List<Store.Entry> entries = Store.entries(this);
+        List<String> ids = new ArrayList<>();
+        for (Store.Entry e : entries) ids.add(e.id);
+        for (String id : new ArrayList<>(entryRows.keySet())) {
+            if (!ids.contains(id)) purchases.removeView(entryRows.remove(id));
         }
-    }
-
-    private void renderWeek() {
-        ((TextView) findViewById(R.id.week_title)).setTextColor(ink);
-        ((TextView) findViewById(R.id.see_all)).setTextColor(ink);
-        LinearLayout box = findViewById(R.id.week);
-        box.removeAllViews();
-        for (Store.Day d : Store.week(this)) {
-            LinearLayout col = new LinearLayout(this);
-            col.setOrientation(LinearLayout.VERTICAL);
-            col.setGravity(Gravity.CENTER_HORIZONTAL);
-
-            PipView mini = new PipView(this);
-            mini.still();
-            mini.show(Math.max(0, d.spent), d.budget);
-            mini.setAlpha(d.spent < 0 ? 0.2f : 1f);
-            mini.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            col.addView(mini, new LinearLayout.LayoutParams(-1, dp(46)));
-
-            TextView day = label(d.date.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.getDefault()), 13, true);
-            day.setGravity(Gravity.CENTER);
-            col.addView(day);
-
-            // Whole units are enough here, and they fit under each day.
-            TextView total = label(d.spent < 0 ? "\u2013" : Store.money(this, Math.round(d.spent / 100.0) * 100), 12, false);
-            total.setGravity(Gravity.CENTER);
-            total.setMaxLines(1);
-            col.addView(total);
-            box.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        for (Store.Entry e : entries) {
+            if (entryRows.containsKey(e.id)) continue;
+            View row = purchase(e);
+            entryRows.put(e.id, row);
+            purchases.addView(row, 0);
         }
+        show(purchasesTitle, !entries.isEmpty());
+        show(purchases, !entries.isEmpty());
     }
 
-    private void renderSettings(long budget) {
-        LinearLayout box = findViewById(R.id.settings);
-        box.removeAllViews();
-        if (budget > 0) {
-            setting(box, R.string.daily_budget, Store.money(this, budget),
-                    v -> startActivity(AddActivity.budget(this)));
+    private View purchase(Store.Entry e) {
+        LinearLayout row = ui.row();
+        row.setPadding(ui.dp(18), ui.dp(8), ui.dp(8), ui.dp(8));
+        row.setMinimumHeight(ui.dp(60));
+        LinearLayout names = ui.column();
+        TextView name = ui.text(e.label.isEmpty() ? getString(R.string.purchase) : e.label, 17, p.label, 500);
+        name.setMaxLines(1);
+        names.addView(name);
+        names.addView(ui.text(DateFormat.getTimeFormat(this).format(new Date(e.at)), 14, p.secondary, 400));
+        row.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+
+        String money = Store.money(this, e.cents);
+        row.addView(ui.text(money, 17, p.label, 600));
+        View remove = ui.icon(R.drawable.ic_remove, p.secondary, getString(R.string.remove_amount, money),
+                v -> Store.remove(this, e.id));
+        remove.setBackground(null);
+        row.addView(remove, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+        return row;
+    }
+
+    private static LayoutTransition fluid() {
+        LayoutTransition t = new LayoutTransition();
+        t.setDuration(320);
+        for (int type : new int[] {LayoutTransition.APPEARING, LayoutTransition.DISAPPEARING,
+                LayoutTransition.CHANGE_APPEARING, LayoutTransition.CHANGE_DISAPPEARING}) {
+            t.setInterpolator(type, Motion.GLIDE);
+            t.setStartDelay(type, 0);
         }
-        buttonSettings(box);
-        setting(box, R.string.auto_add, getString(canReadNotifications() ? R.string.on : R.string.off),
-                v -> explainAutoAdd());
-        setting(box, R.string.currency, Store.currency(this), v -> pickCurrency());
-        int choices = Store.appChoices(this);
-        if (choices > 0) {
-            setting(box, R.string.app_choices, getString(R.string.forget), v -> {
-                Store.forgetAppChoices(this);
-                render();
-            });
-        }
-    }
-
-    private void setting(LinearLayout box, int name, String value, View.OnClickListener tap) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(52));
-        row.setBackgroundResource(R.drawable.key);
-        row.setOnClickListener(tap);
-        row.addView(label(getString(name), 16, false), new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(label(value, 16, true));
-        box.addView(row);
-    }
-
-    /** Shows the three quick buttons as they look on the widget. Tapping one changes it. */
-    private void buttonSettings(LinearLayout box) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(56));
-        row.addView(label(getString(R.string.widget_buttons), 16, false), new LinearLayout.LayoutParams(0, -2, 1));
-        for (int i = 0; i < Store.BUTTONS; i++) {
-            int slot = i;
-            long cents = Store.button(this, slot);
-            TextView b = label(cents > 0 ? Money.plus(cents) : getString(R.string.hidden), 15, true);
-            b.setGravity(Gravity.CENTER);
-            b.setMinWidth(dp(56));
-            b.setPadding(dp(10), 0, dp(10), 0);
-            b.setBackgroundResource(R.drawable.chip);
-            b.setContentDescription(getString(R.string.change_button, slot + 1, b.getText()));
-            b.setOnClickListener(v -> startActivity(AddActivity.button(this, slot)));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(48));
-            lp.setMargins(dp(6), 0, 0, 0);
-            row.addView(b, lp);
-        }
-        box.addView(row);
-    }
-
-    private boolean canReadNotifications() {
-        String on = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
-        return on != null && on.contains(getPackageName() + "/");
-    }
-
-    private void explainAutoAdd() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.auto_add)
-                .setMessage(R.string.auto_add_detail)
-                .setPositiveButton(R.string.open_settings, (d, w) ->
-                        startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)))
-                .setNeutralButton(R.string.app_info, (d, w) ->
-                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:" + getPackageName()))))
-                .setNegativeButton(R.string.not_now, null)
-                .show();
-    }
-
-    private void pickCurrency() {
-        List<Currency> all = new ArrayList<>(Currency.getAvailableCurrencies());
-        all.sort((a, b) -> a.getCurrencyCode().compareTo(b.getCurrencyCode()));
-        String[] names = new String[all.size()];
-        int current = -1;
-        for (int i = 0; i < names.length; i++) {
-            Currency c = all.get(i);
-            names[i] = c.getCurrencyCode() + "  " + c.getDisplayName();
-            if (c.getCurrencyCode().equals(Store.currency(this))) current = i;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.currency)
-                .setSingleChoiceItems(names, current, (d, which) -> {
-                    Store.setCurrency(this, all.get(which).getCurrencyCode());
-                    d.dismiss();
-                })
-                .show();
-    }
-
-    // Small view helpers
-
-    private void text(int id, String s) {
-        TextView t = findViewById(id);
-        t.setText(s);
-        t.setTextColor(ink);
-    }
-
-    private TextView label(String s, int sp, boolean strong) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(ink);
-        if (strong) t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 0));
         return t;
     }
 
-    private TextView action(int name, View.OnClickListener tap) {
-        TextView t = label(getString(name), 16, true);
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setPadding(0, 0, dp(24), 0);
-        t.setMinimumHeight(dp(48));
-        t.setBackgroundResource(R.drawable.key);
-        t.setOnClickListener(tap);
-        return t;
+    /** Pip only talks when tapped. */
+    private void speak() {
+        pip.poke();
+        bubble.setText(Mood.of(Store.spent(this), Store.budget(this)).line(pokes++));
+        bubble.announceForAccessibility(bubble.getText());
+        if (bubble.getVisibility() != View.VISIBLE) {
+            bubble.setVisibility(View.VISIBLE);
+            bubble.setAlpha(0);
+            bubble.setScaleX(0.7f);
+            bubble.setScaleY(0.7f);
+            bubble.setTranslationY(ui.dp(14));
+        }
+        bubble.animate().alpha(1).scaleX(1).scaleY(1).translationY(0)
+                .setDuration(Motion.LONG).setInterpolator(Motion.SPRING).withEndAction(null).start();
+        bubble.removeCallbacks(hush);
+        bubble.postDelayed(hush, 2600);
     }
 
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
+    private void hideBubble() {
+        bubble.animate().alpha(0).scaleX(0.9f).scaleY(0.9f).setDuration(Motion.SHORT)
+                .setInterpolator(Motion.GLIDE).withEndAction(() -> bubble.setVisibility(View.INVISIBLE)).start();
+    }
+
+    private static void show(View v, boolean on) {
+        v.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 }

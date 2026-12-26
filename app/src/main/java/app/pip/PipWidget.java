@@ -8,19 +8,31 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** The home screen widget. It redraws only when something changes, never on a timer. */
 public class PipWidget extends AppWidgetProvider {
     private static final int FLAGS = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-    private static final int WIDE_FROM_DP = 260;   // narrower than this, quick buttons get too small to tap
-    private static final int SHORT_UNDER_DP = 140;
+
+    /** Each layout and the smallest size, in dp, that it fits. Smaller ones come first. */
+    private static final int[][] SIZES = {
+            {R.layout.widget_tiny, 110, 40},
+            {R.layout.widget_strip, 190, 40},
+            {R.layout.widget_small, 110, 116},
+            {R.layout.widget_wide, 290, 116},
+            {R.layout.widget_large, 250, 236},
+    };
 
     @Override
     public void onUpdate(Context c, AppWidgetManager manager, int[] ids) {
@@ -29,7 +41,8 @@ public class PipWidget extends AppWidgetProvider {
 
     @Override
     public void onAppWidgetOptionsChanged(Context c, AppWidgetManager manager, int id, Bundle options) {
-        refresh(c);
+        // From Android 12 the launcher holds every size and switches between them itself.
+        if (Build.VERSION.SDK_INT < 31) refresh(c);
     }
 
     static void refresh(Context c) {
@@ -37,64 +50,78 @@ public class PipWidget extends AppWidgetProvider {
         int[] ids = manager.getAppWidgetIds(new ComponentName(c, PipWidget.class));
         if (ids == null || ids.length == 0) return;
 
-        long budget = Store.budget(c);
-        long spent = Store.spent(c);
-        Mood mood = Mood.of(spent, budget);
-
-        // Two poses that the widget flips between, so Pip looks around while idle.
-        PipPainter painter = new PipPainter();
-        PipPainter.Pose pose = new PipPainter.Pose();
-        pose.mood = mood;
-        pose.level = Mood.level(spent, budget);
-        Bitmap a = painter.bitmap(420, pose);
-        pose.look = 0.9f;
-        pose.sway = 0.9f;
-        pose.squash = 0.35f;
-        Bitmap b = painter.bitmap(420, pose);
-
-        for (int id : ids) {
-            Bundle o = manager.getAppWidgetOptions(id);
-            int width = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-            int height = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-            boolean wide = width == 0 || width >= WIDE_FROM_DP;
-
-            RemoteViews v = new RemoteViews(c.getPackageName(),
-                    wide ? R.layout.widget_wide : R.layout.widget_small);
-            v.setImageViewBitmap(R.id.pip_a, a);
-            v.setImageViewBitmap(R.id.pip_b, b);
-            v.setInt(R.id.bg, "setColorFilter", mood.background);
-            v.setTextColor(R.id.left, mood.ink);
-            v.setTextColor(R.id.of, mood.ink);
-            v.setInt(R.id.plus_bg, "setColorFilter", mood.ink);
-            v.setInt(R.id.plus_icon, "setColorFilter", mood.background);
-
-            PendingIntent app = open(c, new Intent(c, MainActivity.class), 1);
-            v.setOnClickPendingIntent(android.R.id.background, app);
-            v.setOnClickPendingIntent(R.id.of, app);
-
-            if (budget <= 0) {
-                v.setTextViewText(R.id.left, c.getString(R.string.widget_hello));
-                v.setTextViewText(R.id.of, c.getString(R.string.widget_setup));
-                v.setOnClickPendingIntent(R.id.plus, open(c, AddActivity.budget(c), 2));
-            } else {
-                String left = Money.left(budget - spent, Store.currency(c));
-                v.setTextViewText(R.id.left, left);
-                v.setOnClickPendingIntent(R.id.plus, open(c, AddActivity.expense(c), 3));
-                v.setContentDescription(android.R.id.background,
-                        c.getString(R.string.widget_description, left, Store.money(c, budget)));
-                boolean offer = fillSubline(c, v, budget, budget >= spent);
-                // A short widget gives its height to the number, unless there's something to tap.
-                boolean small = wide && height > 0 && height < SHORT_UNDER_DP;
-                v.setViewVisibility(R.id.of, small && !offer ? View.GONE : View.VISIBLE);
+        if (Build.VERSION.SDK_INT >= 31) {
+            Map<SizeF, RemoteViews> sizes = new HashMap<>();
+            for (int[] s : SIZES) sizes.put(new SizeF(s[1], s[2]), build(c, s[0]));
+            manager.updateAppWidget(ids, new RemoteViews(sizes));
+        } else {
+            for (int id : ids) {
+                Bundle o = manager.getAppWidgetOptions(id);
+                manager.updateAppWidget(id, build(c, layoutFor(
+                        o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
+                        o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0))));
             }
-            if (wide) fillButtons(c, v, mood, budget > 0);
-            manager.updateAppWidget(id, v);
         }
         scheduleNextRefresh(c);
     }
 
-    /** Normally "left of $40". For a moment it can offer an undo, or ask about a payment: then it returns true. */
-    private static boolean fillSubline(Context c, RemoteViews v, long budget, boolean within) {
+    static int layoutFor(int width, int height) {
+        if (width == 0 || height == 0) return R.layout.widget_wide;
+        int best = SIZES[0][0];
+        for (int[] s : SIZES) if (width >= s[1] && height >= s[2]) best = s[0];
+        return best;
+    }
+
+    static int backgroundAlpha(int transparency) {
+        return Math.round(255 * (100 - transparency) / 100f);
+    }
+
+    static RemoteViews build(Context c, int layout) {
+        long budget = Store.budget(c);
+        long spent = Store.spent(c);
+        Mood mood = Mood.of(spent, budget);
+        int look = Store.widgetAppearance(c);
+        RemoteViews v = new RemoteViews(c.getPackageName(), layout);
+
+        PipPainter.Pose pose = new PipPainter.Pose();
+        pose.mood = mood;
+        pose.level = Mood.level(spent, budget);
+        v.setImageViewBitmap(R.id.pip, new PipPainter().bitmap(400, pose));
+
+        // The layouts follow the system's dark mode by themselves. A fixed choice overrides them.
+        if (look != Palette.AUTOMATIC) {
+            Palette p = Palette.of(look == Palette.DARK);
+            v.setInt(R.id.bg, "setColorFilter", p.card);
+            v.setTextColor(R.id.left, p.label);
+            v.setTextColor(R.id.of, Palette.alpha(p.label, p.dark ? 0.77f : 0.66f));
+            v.setInt(R.id.plus_bg, "setColorFilter", p.label);
+            v.setInt(R.id.plus_icon, "setColorFilter", p.card);
+        }
+        v.setInt(R.id.bg, "setImageAlpha", backgroundAlpha(Store.transparency(c)));
+
+        // From here on, a view that a small layout leaves out is simply skipped.
+        PendingIntent app = open(c, new Intent(c, MainActivity.class), 1);
+        v.setOnClickPendingIntent(android.R.id.background, app);
+        v.setOnClickPendingIntent(R.id.of, app);
+        if (budget <= 0) {
+            v.setTextViewText(R.id.left, c.getString(R.string.widget_hello));
+            v.setTextViewText(R.id.of, c.getString(R.string.widget_setup));
+            v.setOnClickPendingIntent(R.id.plus, open(c, AddActivity.budget(c), 2));
+        } else {
+            String left = Money.left(budget - spent, Store.currency(c));
+            v.setTextViewText(R.id.left, left);
+            v.setOnClickPendingIntent(R.id.plus, open(c, AddActivity.expense(c), 3));
+            v.setContentDescription(android.R.id.background,
+                    c.getString(R.string.widget_description, left, Store.money(c, budget)));
+            fillSubline(c, v, budget, budget >= spent);
+        }
+        if (layout == R.layout.widget_wide || layout == R.layout.widget_large) fillButtons(c, v, look, budget > 0);
+        if (layout == R.layout.widget_large) v.setImageViewBitmap(R.id.chart, chart(c));
+        return v;
+    }
+
+    /** Normally "left of $40". For a moment it can offer an undo, or ask about a payment. */
+    private static void fillSubline(Context c, RemoteViews v, long budget, boolean within) {
         List<Store.Entry> pending = Store.pending(c);
         Store.Entry undo = Store.undoable(c);
         if (!pending.isEmpty()) {
@@ -106,10 +133,9 @@ public class PipWidget extends AppWidgetProvider {
         } else {
             v.setTextViewText(R.id.of, c.getString(within ? R.string.left_of : R.string.over_your, Store.money(c, budget)));
         }
-        return !pending.isEmpty() || undo != null;
     }
 
-    private static void fillButtons(Context c, RemoteViews v, Mood mood, boolean ready) {
+    private static void fillButtons(Context c, RemoteViews v, int look, boolean ready) {
         int[] views = {R.id.button_a, R.id.button_b, R.id.button_c};
         for (int slot = 0; slot < Store.BUTTONS; slot++) {
             long cents = Store.button(c, slot);
@@ -117,11 +143,24 @@ public class PipWidget extends AppWidgetProvider {
             v.setViewVisibility(views[slot], show ? View.VISIBLE : View.GONE);
             if (!show) continue;
             v.setTextViewText(views[slot], Money.plus(cents));
-            v.setTextColor(views[slot], mood.ink);
+            if (look != Palette.AUTOMATIC) {
+                boolean dark = look == Palette.DARK;
+                v.setTextColor(views[slot], Palette.of(dark).label);
+                v.setInt(views[slot], "setBackgroundResource", dark ? R.drawable.pill_dark : R.drawable.pill_light);
+            }
             v.setContentDescription(views[slot], c.getString(R.string.add_amount, Store.money(c, cents)));
             v.setOnClickPendingIntent(views[slot], send(c, new Intent(c, ActionReceiver.class)
                     .setAction(ActionReceiver.ADD).putExtra("cents", cents), 10 + slot));
         }
+    }
+
+    /** The last seven days, in colors that read on light and dark alike. */
+    private static Bitmap chart(Context c) {
+        int w = 900;
+        int h = 300;
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Bars.paint(new Canvas(b), w, h, 3, Store.week(c), 0xFF34B87C, 0xFF8C8C93, 0x338C8C93, 1, -1);
+        return b;
     }
 
     private static PendingIntent open(Context c, Intent i, int code) {

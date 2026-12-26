@@ -10,43 +10,31 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
-        android:src="@drawable/widget_bg" />
+        android:src="@drawable/widget_bg"
+        android:tint="@color/widget_card" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:paddingStart="14dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="10dp">
+        android:paddingStart="16dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="12dp"
+        android:orientation="vertical">
 
-        <ViewFlipper
+        <ImageView
+            android:id="@+id/pip"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:autoStart="true"
-            android:flipInterval="1900">
-
-            <ImageView
-                android:id="@+id/pip_a"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:importantForAccessibility="no"
-                android:scaleType="fitCenter" />
-
-            <ImageView
-                android:id="@+id/pip_b"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:importantForAccessibility="no"
-                android:scaleType="fitCenter" />
-        </ViewFlipper>
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="50dp"
             android:gravity="center_vertical"
+            android:layout_marginTop="4dp"
             android:orientation="horizontal">
 
             <LinearLayout
@@ -57,22 +45,19 @@
 
                 <TextView
                     android:id="@+id/left"
-                    style="@style/Number"
+                    style="@style/WidgetNumber"
                     android:layout_width="match_parent"
                     android:layout_height="32dp"
+                    android:paddingEnd="6dp"
                     android:autoSizeMaxTextSize="28sp"
                     android:autoSizeMinTextSize="12sp"
-                    android:autoSizeTextType="uniform"
-                    android:gravity="center_vertical"
-                    android:paddingEnd="6dp" />
+                    android:gravity="center_vertical" />
 
                 <TextView
                     android:id="@+id/of"
-                    style="@style/Label"
+                    style="@style/WidgetLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -87,7 +72,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/circle" />
+                    android:src="@drawable/circle"
+                    android:tint="@color/widget_label" />
 
                 <ImageView
                     android:id="@+id/plus_icon"
@@ -95,7 +81,8 @@
                     android:layout_height="match_parent"
                     android:importantForAccessibility="no"
                     android:scaleType="center"
-                    android:src="@drawable/ic_plus" />
+                    android:src="@drawable/ic_plus"
+                    android:tint="@color/widget_card" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>
