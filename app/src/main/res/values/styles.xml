@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Pip" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#0F3D2B</item>
+        <item name="android:windowBackground">@color/fresh</item>
+    </style>
+
+    <style name="Pip.Sheet">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item>
+    </style>
+
+    <style name="Number">
+        <item name="android:fontFamily">sans-serif-black</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">#0F3D2B</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="Label">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">#0F3D2B</item>
+    </style>
+
+    <!-- The daily totals are a receipt, so they're set like one. -->
+    <style name="Print">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textColor">#2B2A33</item>
+    </style>
+
+    <style name="Print.Strong">
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

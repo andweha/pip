@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fresh">#BDEBD3</color>
+    <color name="paper">#FFFDF6</color>
+    <dimen name="widget_radius">26dp</dimen>
+</resources>
